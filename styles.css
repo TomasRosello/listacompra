@@ -205,10 +205,10 @@ h3 {
 
 .section-intro {
   max-width: 620px;
-  margin: -5px 0 18px;
+  margin: -3px 0 12px;
   color: #777d72;
-  font-size: 0.9rem;
-  line-height: 1.6;
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .text-button {
@@ -421,9 +421,9 @@ h3 {
 .quick-add-form {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 11px;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 9px;
   border: 1px solid #dedfd7;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.58);
@@ -431,11 +431,12 @@ h3 {
 
 .product-form label,
 .quick-add-form label,
-.inventory-fields label {
+.inventory-fields label,
+.stock-purchase-form label {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   color: #71776d;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 700;
 }
 
@@ -443,24 +444,26 @@ h3 {
 .product-form select,
 .quick-add-form input,
 .quick-add-form select,
-.inventory-fields input {
+.inventory-fields input,
+.stock-purchase-form input {
   width: 100%;
   min-width: 0;
-  height: 36px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 7px;
   border: 1px solid #e0e1da;
   border-radius: 10px;
   outline: 0;
   background: #fff;
   color: #30362f;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
 }
 
 .product-form input:focus,
 .product-form select:focus,
 .quick-add-form input:focus,
 .quick-add-form select:focus,
-.inventory-fields input:focus {
+.inventory-fields input:focus,
+.stock-purchase-form input:focus {
   border-color: #8b9a7d;
   box-shadow: 0 0 0 3px rgba(111, 128, 97, 0.12);
 }
@@ -471,6 +474,10 @@ h3 {
 
 .product-form:not(.occasional-form) > .primary-button {
   grid-column: 1 / -1;
+}
+
+.product-form:not(.occasional-form) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .occasional-form {
@@ -484,14 +491,14 @@ h3 {
 
 .inventory-card {
   display: grid;
-  gap: 8px;
-  padding: 10px;
+  gap: 6px;
+  padding: 8px;
 }
 
 .category-group {
   display: grid;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .category-group > h3 {
@@ -501,30 +508,104 @@ h3 {
 
 .inventory-heading {
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
+}
+
+.inventory-heading > strong {
+  margin-right: auto;
+}
+
+.stock-total {
+  color: #59664f;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.inventory-heading .use-stock-button,
+.inventory-heading .purchase-toggle {
+  min-height: 30px;
+  padding: 0 7px;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.stock-batches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.stock-batch {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: #f0f2eb;
+  color: #626b5d;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.stock-empty {
+  color: #858a80;
+  font-size: 0.68rem;
+}
+
+.stock-purchase-form {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.65fr) minmax(100px, 1.25fr) auto;
+  align-items: end;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid #e1e2da;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.stock-purchase-form button {
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 0.72rem;
 }
 
 .inventory-fields {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .inventory-fields input {
-  height: 34px;
-  padding: 0 7px;
-  font-size: 0.76rem;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 0.72rem;
 }
 
 .inventory-actions {
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 4px;
+  gap: 3px;
 }
 
 .inventory-actions .secondary-button {
   margin-right: auto;
-  min-height: 34px;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 0.72rem;
+}
+
+.inventory-actions .text-button {
+  min-height: 32px;
+  padding: 0 6px;
+  font-size: 0.68rem;
+}
+
+@media (min-width: 760px) {
+  .category-group > .list-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 
 .catalog-row {
@@ -639,12 +720,16 @@ h3 {
   }
 
   .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-bottom: 16px;
+    overflow-x: hidden;
   }
 
   .tab {
-    padding: 0 11px;
-    font-size: 0.78rem;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 0.68rem;
   }
 
   .section-heading {
@@ -653,7 +738,24 @@ h3 {
 
   .product-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 12px;
+    padding: 8px;
+  }
+
+  .product-form:not(.occasional-form) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .product-form:not(.occasional-form) > label:nth-of-type(1),
+  .product-form:not(.occasional-form) > label:nth-of-type(2),
+  .product-form:not(.occasional-form) > label:nth-of-type(6),
+  .product-form:not(.occasional-form) > label:nth-of-type(7) {
+    grid-column: span 3;
+  }
+
+  .product-form:not(.occasional-form) > label:nth-of-type(3),
+  .product-form:not(.occasional-form) > label:nth-of-type(4),
+  .product-form:not(.occasional-form) > label:nth-of-type(5) {
+    grid-column: span 2;
   }
 
   .wide-field {
@@ -670,6 +772,14 @@ h3 {
 
   .inventory-fields {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stock-purchase-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stock-purchase-form > button {
+    grid-column: 1 / -1;
   }
 
   .quick-add-form,

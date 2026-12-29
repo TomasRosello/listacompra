@@ -62,15 +62,14 @@
             <h2 id="habitualsTitle">Productos habituales</h2>
           </div>
         </div>
-        <p class="section-intro">Anota cuánto queda y su caducidad. Te avisaremos al preparar la compra si hay poco o está por caducar.</p>
+        <p class="section-intro">Registra cada compra con su fecha. «Usar 1» descuenta primero la compra más antigua.</p>
         <form class="product-form" id="habitualForm">
           <label class="wide-field">Producto<input name="name" type="text" maxlength="60" placeholder="Ej. Detergente" required /></label>
           <label>Categoría<select name="category" class="category-select"></select></label>
-          <label>Quedan<input name="quantity" type="number" min="0" max="999" value="1" required /></label>
+          <label>Unidades<input name="quantity" type="number" min="0" max="999" value="1" required /></label>
           <label>Avisar con<input name="lowStockAt" type="number" min="0" max="999" value="1" required /></label>
           <label>Comprar<input name="restockQuantity" type="number" min="1" max="999" value="1" required /></label>
-          <label>Caducidad<input name="expiresAt" type="date" /></label>
-          <label>Comprado el<input name="purchasedAt" type="date" /></label>
+          <label>Fecha de compra<input name="purchasedAt" type="date" /></label>
           <button class="primary-button wide-field" type="submit">Guardar producto habitual</button>
         </form>
         <div class="list-section" id="habitualList" aria-live="polite"></div>

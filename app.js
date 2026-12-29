@@ -13,6 +13,9 @@ const noticeTitle = document.querySelector("#noticeTitle");
 const noticeText = document.querySelector("#noticeText");
 const shoppingList = document.querySelector("#shoppingList");
 const habitualList = document.querySelector("#habitualList");
+const habitualForm = document.querySelector("#habitualForm");
+const habitualQuantityInput = habitualForm.elements.quantity;
+const habitualPurchaseDateInput = habitualForm.elements.purchasedAt;
 const occasionalList = document.querySelector("#occasionalList");
 const estimateList = document.querySelector("#estimateList");
 const itemTemplate = document.querySelector("#itemTemplate");
@@ -66,10 +69,53 @@ function loadLocalState() {
 
 function normalizeState(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return structuredClone(EMPTY_STATE);
-  return Object.fromEntries(Object.keys(EMPTY_STATE).map((key) => [
+  const normalized = Object.fromEntries(Object.keys(EMPTY_STATE).map((key) => [
     key,
     value[key] && typeof value[key] === "object" && !Array.isArray(value[key]) ? value[key] : {},
   ]));
+  normalized.habituals = Object.fromEntries(Object.entries(normalized.habituals).map(([id, item]) => [
+    id,
+    normalizeHabitual(item),
+  ]));
+  return normalized;
+}
+
+function normalizeHabitual(item) {
+  const product = item && typeof item === "object" && !Array.isArray(item) ? item : {};
+  const batches = Array.isArray(product.stockBatches)
+    ? product.stockBatches
+    : [{ quantity: product.quantity, purchasedAt: product.purchasedAt }];
+  const stockBatches = batches.flatMap((batch) => {
+    if (!batch || typeof batch !== "object") return [];
+    const quantity = Math.floor(Number(batch.quantity));
+    if (!Number.isFinite(quantity) || quantity <= 0) return [];
+    return [{
+      quantity,
+      purchasedAt: typeof batch.purchasedAt === "string" ? batch.purchasedAt : "",
+    }];
+  });
+  const normalized = {
+    ...product,
+    stockBatches,
+    quantity: getStockQuantity(stockBatches),
+  };
+  delete normalized.expiresAt;
+  delete normalized.purchasedAt;
+  return normalized;
+}
+
+function getStockQuantity(batches) {
+  return batches.reduce((total, batch) => total + batch.quantity, 0);
+}
+
+function compareStockBatches(left, right) {
+  return (left.purchasedAt || "").localeCompare(right.purchasedAt || "");
+}
+
+function formatPurchaseDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Fecha sin registrar";
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
 }
 
 function showNotice(title, text) {
@@ -192,6 +238,32 @@ function updateEntry(bucket, id, changes) {
   render();
 }
 
+function addStockBatch(id, quantity, purchasedAt) {
+  const item = state.habituals[id];
+  if (!item) return;
+  const stockBatches = [...item.stockBatches, { quantity, purchasedAt }];
+  updateEntry("habituals", id, {
+    stockBatches,
+    quantity: getStockQuantity(stockBatches),
+  });
+}
+
+function useOldestStockBatch(id) {
+  const item = state.habituals[id];
+  if (!item || item.quantity <= 0) return;
+  const oldestBatch = item.stockBatches
+    .map((batch, index) => ({ batch, index }))
+    .sort((left, right) => compareStockBatches(left.batch, right.batch) || left.index - right.index)[0];
+  if (!oldestBatch) return;
+  const stockBatches = item.stockBatches
+    .map((batch, index) => index === oldestBatch.index ? { ...batch, quantity: batch.quantity - 1 } : batch)
+    .filter((batch) => batch.quantity > 0);
+  updateEntry("habituals", id, {
+    stockBatches,
+    quantity: getStockQuantity(stockBatches),
+  });
+}
+
 function removeEntry(bucket, id) {
   delete state[bucket][id];
   saveBucket(bucket);
@@ -199,26 +271,11 @@ function removeEntry(bucket, id) {
 }
 
 function getAlerts() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const soonDate = new Date(today);
-  soonDate.setDate(soonDate.getDate() + 7);
-  const todayString = formatDate(today);
-  const soonString = formatDate(soonDate);
-
   return entries("habituals").flatMap((item) => {
-    const alerts = [];
     if (Number(item.quantity) <= Number(item.lowStockAt)) {
-      alerts.push({ id: item.id, name: item.name, detail: `Quedan ${item.quantity}; el aviso está fijado en ${item.lowStockAt}.` });
+      return [{ id: item.id, name: item.name, detail: `Quedan ${item.quantity}; el aviso está fijado en ${item.lowStockAt}.` }];
     }
-    if (item.expiresAt && item.expiresAt <= soonString) {
-      alerts.push({
-        id: `${item.id}-expiry`,
-        name: item.name,
-        detail: item.expiresAt < todayString ? `Caducó el ${item.expiresAt}.` : `Caduca el ${item.expiresAt}.`,
-      });
-    }
-    return alerts;
+    return [];
   });
 }
 
@@ -238,8 +295,8 @@ function renderAlerts() {
   if (!alerts.length) {
     const detail = document.createElement("span");
     detail.textContent = entries("habituals").length
-      ? "No hay productos con poco stock ni próximos a caducar."
-      : "Añade productos habituales para recibir avisos de stock y caducidad.";
+      ? "No hay productos con poco stock."
+      : "Añade productos habituales para recibir avisos de stock.";
     alertsPanel.append(detail);
   } else {
     const list = document.createElement("ul");
@@ -295,31 +352,102 @@ function renderHabituals() {
       heading.className = "inventory-heading";
       const name = document.createElement("strong");
       name.textContent = item.name;
-      const category = document.createElement("span");
-      category.className = "item-category";
-      category.textContent = item.category;
-      heading.append(name, category);
+      const stockTotal = document.createElement("span");
+      stockTotal.className = "stock-total";
+      stockTotal.textContent = `${item.quantity} uds.`;
+      const useButton = document.createElement("button");
+      useButton.type = "button";
+      useButton.className = "secondary-button use-stock-button";
+      useButton.textContent = "Usar 1";
+      useButton.disabled = item.quantity <= 0;
+      useButton.setAttribute("aria-label", `Usar una unidad de ${item.name}`);
+      useButton.addEventListener("click", () => useOldestStockBatch(item.id));
+      const purchaseToggle = document.createElement("button");
+      purchaseToggle.type = "button";
+      purchaseToggle.className = "text-button purchase-toggle";
+      purchaseToggle.textContent = "+ Compra";
+      purchaseToggle.setAttribute("aria-label", `Registrar compra de ${item.name}`);
+
+      const purchaseForm = document.createElement("form");
+      purchaseForm.className = "stock-purchase-form";
+      purchaseForm.id = `purchaseForm-${item.id}`;
+      purchaseForm.hidden = true;
+      const purchaseQuantityLabel = document.createElement("label");
+      purchaseQuantityLabel.textContent = "Unidades";
+      const purchaseQuantity = document.createElement("input");
+      purchaseQuantity.type = "number";
+      purchaseQuantity.name = "quantity";
+      purchaseQuantity.min = "1";
+      purchaseQuantity.max = "999";
+      purchaseQuantity.value = "1";
+      purchaseQuantity.required = true;
+      purchaseQuantityLabel.append(purchaseQuantity);
+      const purchaseDateLabel = document.createElement("label");
+      purchaseDateLabel.textContent = "Fecha de compra";
+      const purchaseDate = document.createElement("input");
+      purchaseDate.type = "date";
+      purchaseDate.name = "purchasedAt";
+      purchaseDate.value = formatDate(new Date());
+      purchaseDate.required = true;
+      purchaseDateLabel.append(purchaseDate);
+      const purchaseSubmit = document.createElement("button");
+      purchaseSubmit.type = "submit";
+      purchaseSubmit.className = "primary-button";
+      purchaseSubmit.textContent = "Registrar";
+      purchaseForm.append(purchaseQuantityLabel, purchaseDateLabel, purchaseSubmit);
+      purchaseForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!purchaseForm.reportValidity()) return;
+        addStockBatch(item.id, Number(purchaseQuantity.value), purchaseDate.value);
+      });
+      purchaseToggle.setAttribute("aria-controls", purchaseForm.id);
+      purchaseToggle.setAttribute("aria-expanded", "false");
+      purchaseToggle.addEventListener("click", () => {
+        purchaseForm.hidden = !purchaseForm.hidden;
+        purchaseToggle.setAttribute("aria-expanded", String(!purchaseForm.hidden));
+        if (!purchaseForm.hidden) purchaseQuantity.focus();
+      });
+      heading.append(name, stockTotal, useButton, purchaseToggle);
+
+      const batchList = document.createElement("div");
+      batchList.className = "stock-batches";
+      batchList.setAttribute("role", "list");
+      batchList.setAttribute("aria-label", `Compras disponibles de ${item.name}`);
+      const sortedBatches = [...item.stockBatches].sort(compareStockBatches);
+      if (sortedBatches.length) {
+        sortedBatches.forEach((batch) => {
+          const row = document.createElement("span");
+          row.className = "stock-batch";
+          row.setAttribute("role", "listitem");
+          const quantity = document.createElement("strong");
+          quantity.textContent = `${batch.quantity} u.`;
+          const date = document.createElement("span");
+          date.textContent = formatPurchaseDate(batch.purchasedAt);
+          row.append(quantity, date);
+          batchList.append(row);
+        });
+      } else {
+        const empty = document.createElement("span");
+        empty.className = "stock-empty";
+        empty.textContent = "Sin unidades disponibles";
+        batchList.append(empty);
+      }
 
       const fields = document.createElement("div");
       fields.className = "inventory-fields";
       const inputs = [
-        ["quantity", "Quedan", "number", item.quantity],
-        ["lowStockAt", "Avisar con", "number", item.lowStockAt],
-        ["restockQuantity", "Comprar", "number", item.restockQuantity || 1],
-        ["expiresAt", "Caducidad", "date", item.expiresAt || ""],
-        ["purchasedAt", "Comprado el", "date", item.purchasedAt || ""],
-      ].map(([field, label, type, value]) => {
+        ["lowStockAt", "Avisar con", item.lowStockAt, 0],
+        ["restockQuantity", "Comprar", item.restockQuantity || 1, 1],
+      ].map(([field, label, value, min]) => {
         const wrapper = document.createElement("label");
         wrapper.textContent = label;
         const input = document.createElement("input");
-        input.type = type;
+        input.type = "number";
         input.dataset.field = field;
         input.value = value ?? "";
-        if (type === "number") {
-          input.required = true;
-          input.min = field === "restockQuantity" ? "1" : "0";
-          input.max = "999";
-        }
+        input.required = true;
+        input.min = String(min);
+        input.max = "999";
         wrapper.append(input);
         fields.append(wrapper);
         return input;
@@ -347,13 +475,10 @@ function renderHabituals() {
       saveButton.textContent = "Guardar cambios";
       saveButton.addEventListener("click", () => {
         if (inputs.some((input) => !input.reportValidity())) return;
-        const [quantity, lowStockAt, restockQuantity, expiresAt, purchasedAt] = inputs;
+        const [lowStockAt, restockQuantity] = inputs;
         updateEntry("habituals", item.id, {
-          quantity: Number(quantity.value),
           lowStockAt: Number(lowStockAt.value),
           restockQuantity: Number(restockQuantity.value),
-          expiresAt: expiresAt.value,
-          purchasedAt: purchasedAt.value,
         });
       });
       const deleteButton = document.createElement("button");
@@ -362,7 +487,7 @@ function renderHabituals() {
       deleteButton.textContent = "Eliminar";
       deleteButton.addEventListener("click", () => removeEntry("habituals", item.id));
       actions.append(addButton, saveButton, deleteButton);
-      card.append(heading, fields, actions);
+      card.append(heading, batchList, fields, purchaseForm, actions);
       cards.append(card);
     });
     group.append(cards);
@@ -548,23 +673,35 @@ document.querySelector("#filters").addEventListener("click", (event) => {
   renderShopping();
 });
 
-document.querySelector("#habitualForm").addEventListener("submit", (event) => {
+habitualQuantityInput.addEventListener("input", () => habitualPurchaseDateInput.setCustomValidity(""));
+habitualPurchaseDateInput.addEventListener("input", () => habitualPurchaseDateInput.setCustomValidity(""));
+habitualForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const values = new FormData(form);
   const id = createId();
+  const quantity = Number(values.get("quantity"));
+  const purchasedAt = String(values.get("purchasedAt") || "");
+  if (quantity > 0 && !purchasedAt) {
+    habitualPurchaseDateInput.setCustomValidity("Indica la fecha de compra de las unidades.");
+    habitualPurchaseDateInput.reportValidity();
+    return;
+  }
   state.habituals[id] = {
     id,
     name: String(values.get("name")).trim(),
     category: String(values.get("category")),
-    quantity: Number(values.get("quantity")),
+    quantity,
+    stockBatches: quantity > 0
+      ? [{ quantity, purchasedAt }]
+      : [],
     lowStockAt: Number(values.get("lowStockAt")),
     restockQuantity: Number(values.get("restockQuantity")),
-    expiresAt: String(values.get("expiresAt") || ""),
-    purchasedAt: String(values.get("purchasedAt") || ""),
   };
   saveBucket("habituals");
   form.reset();
+  habitualPurchaseDateInput.setCustomValidity("");
+  habitualPurchaseDateInput.value = formatDate(new Date());
   render();
 });
 
@@ -617,7 +754,7 @@ document.querySelector("#customEstimateForm").addEventListener("submit", (event)
 });
 
 document.querySelector("#addAlerts").addEventListener("click", () => {
-  const products = entries("habituals").filter((item) => getAlerts().some((alert) => alert.id === item.id || alert.id === `${item.id}-expiry`));
+  const products = entries("habituals").filter((item) => getAlerts().some((alert) => alert.id === item.id));
   products.forEach((item) => {
     if (entries("estimate").some((entry) => entry.sourceId === item.id)) return;
     addToEstimate({
@@ -640,6 +777,7 @@ document.querySelector("#clearCompleted").addEventListener("click", () => {
 shareButton.addEventListener("click", shareList);
 
 setCategoryOptions();
+habitualPurchaseDateInput.value = formatDate(new Date());
 document.querySelectorAll(".view").forEach((view) => {
   view.hidden = view.id !== "shoppingView";
 });

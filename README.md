@@ -26,4 +26,4 @@ Si Firebase no está configurado o no hay conexión, la web sigue funcionando co
 - **Habituales:** guarda productos, el umbral de aviso y las unidades disponibles por compra, con su fecha. Usa **Usar 1** para descontar una unidad de la compra más antigua o **Registrar compra** para añadir un nuevo lote.
 - **Ocasionales:** mantén un catálogo de productos que compras de vez en cuando.
 - **Preparar:** revisa los avisos de poco stock, añádelos a la estimación y ajusta cantidades. También puedes incluir productos ocasionales y productos nuevos.
-- **Mi lista:** pulsa **Crear lista de compra** para llevar la estimación al supermercado y marca los productos conforme los compres.
+- **Mi lista:** pulsa **Crear lista de compra**, marca los productos habituales que hayas comprado y usa **Confirmar compra** para sumar sus unidades al stock con la fecha de hoy. Los productos ya confirmados no se vuelven a sumar.

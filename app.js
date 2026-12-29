@@ -22,6 +22,7 @@ const itemTemplate = document.querySelector("#itemTemplate");
 const remainingCount = document.querySelector("#remainingCount");
 const progressBar = document.querySelector("#progressBar");
 const progressText = document.querySelector("#progressText");
+const confirmPurchaseButton = document.querySelector("#confirmPurchase");
 const clearCompletedButton = document.querySelector("#clearCompleted");
 const estimateCount = document.querySelector("#estimateCount");
 const startShoppingButton = document.querySelector("#startShopping");
@@ -77,6 +78,16 @@ function normalizeState(value) {
     id,
     normalizeHabitual(item),
   ]));
+  normalized.shopping = Object.fromEntries(Object.entries(normalized.shopping).map(([id, item]) => {
+    if (!item || typeof item !== "object" || Array.isArray(item) || item.sourceId) return [id, item];
+    const name = String(item.name || "").trim().toLowerCase();
+    const category = String(item.category || "Otros").trim().toLowerCase();
+    const matches = Object.entries(normalized.habituals).filter(([, habitual]) => (
+      String(habitual.name || "").trim().toLowerCase() === name
+      && String(habitual.category || "Otros").trim().toLowerCase() === category
+    ));
+    return matches.length === 1 ? [id, { ...item, sourceId: matches[0][0] }] : [id, item];
+  }));
   return normalized;
 }
 
@@ -140,16 +151,21 @@ function persistLocalState() {
   }
 }
 
-function saveBucket(bucket) {
+function saveBuckets(buckets) {
   persistLocalState();
   if (!database || !databaseSdk || !roomId) return;
-  databaseSdk.set(databaseSdk.ref(database, `${databasePath}/${bucket}`), state[bucket])
+  const updates = Object.fromEntries(buckets.map((bucket) => [bucket, state[bucket]]));
+  databaseSdk.update(databaseSdk.ref(database, databasePath), updates)
     .catch((error) => {
       setConnection("Error de sincronización", {
         title: "No se pudo sincronizar",
         text: error.message || "Comprueba la conexión y las reglas de Firebase.",
       });
     });
+}
+
+function saveBucket(bucket) {
+  saveBuckets([bucket]);
 }
 
 function entries(bucket) {
@@ -185,6 +201,17 @@ function filteredShoppingItems() {
   return allItems;
 }
 
+function purchasesToConfirm() {
+  return entries("shopping").filter((item) => (
+    item.completed
+    && !item.inventoryConfirmed
+    && item.sourceId
+    && state.habituals[item.sourceId]
+    && Number.isInteger(Number(item.quantity))
+    && Number(item.quantity) > 0
+  ));
+}
+
 function renderShopping() {
   shoppingList.replaceChildren();
   const visibleItems = filteredShoppingItems();
@@ -206,6 +233,11 @@ function renderShopping() {
   progressText.textContent = `${percentage}%`;
   progressBar.style.width = `${percentage}%`;
   clearCompletedButton.disabled = completed === 0;
+  const confirmableCount = purchasesToConfirm().length;
+  confirmPurchaseButton.disabled = confirmableCount === 0;
+  confirmPurchaseButton.textContent = confirmableCount
+    ? `Confirmar compra (${confirmableCount})`
+    : "Confirmar compra";
 }
 
 function createQuantityRow(item, bucket) {
@@ -215,6 +247,7 @@ function createQuantityRow(item, bucket) {
 
   fragment.querySelector(".item-name").textContent = item.name;
   fragment.querySelector(".item-category").textContent = item.category || "Otros";
+  fragment.querySelector(".purchase-status").hidden = bucket !== "shopping" || !item.inventoryConfirmed;
   fragment.querySelector(".quantity").textContent = String(item.quantity || 1);
 
   const checkButton = fragment.querySelector(".check-button");
@@ -570,11 +603,50 @@ function addShoppingItems() {
   if (entries("shopping").length && !window.confirm("Se reemplazará la lista de compra actual. ¿Quieres continuar?")) return;
   state.shopping = Object.fromEntries(estimated.map((item) => {
     const id = createId();
-    return [id, { id, name: item.name, category: item.category, quantity: item.quantity, completed: false }];
+    const shoppingItem = {
+      id,
+      name: item.name,
+      category: item.category,
+      quantity: item.quantity,
+      completed: false,
+    };
+    if (item.sourceId) shoppingItem.sourceId = item.sourceId;
+    return [id, shoppingItem];
   }));
   saveBucket("shopping");
   switchView("shopping");
   render();
+}
+
+function confirmShoppingPurchase() {
+  const purchases = purchasesToConfirm();
+  if (!purchases.length) return;
+  const purchasedAt = formatDate(new Date());
+  let totalUnits = 0;
+
+  purchases.forEach((purchase) => {
+    const habitual = state.habituals[purchase.sourceId];
+    const quantity = Math.floor(Number(purchase.quantity));
+    if (!habitual || quantity <= 0) return;
+    const stockBatches = [...habitual.stockBatches, { quantity, purchasedAt }];
+    state.habituals[purchase.sourceId] = {
+      ...habitual,
+      stockBatches,
+      quantity: getStockQuantity(stockBatches),
+    };
+    state.shopping[purchase.id] = { ...purchase, inventoryConfirmed: true };
+    totalUnits += quantity;
+  });
+
+  if (!totalUnits) return;
+  saveBuckets(["habituals", "shopping"]);
+  render();
+  const productWord = purchases.length === 1 ? "producto" : "productos";
+  const unitWord = totalUnits === 1 ? "unidad" : "unidades";
+  showNotice(
+    "Compra confirmada",
+    `Se actualizaron ${purchases.length} ${productWord} y se añadieron ${totalUnits} ${unitWord} al stock con fecha de hoy.`,
+  );
 }
 
 function setOfflineMode() {
@@ -769,6 +841,7 @@ document.querySelector("#addAlerts").addEventListener("click", () => {
 });
 
 document.querySelector("#startShopping").addEventListener("click", addShoppingItems);
+confirmPurchaseButton.addEventListener("click", confirmShoppingPurchase);
 document.querySelector("#clearCompleted").addEventListener("click", () => {
   state.shopping = Object.fromEntries(entries("shopping").filter((item) => !item.completed).map((item) => [item.id, item]));
   saveBucket("shopping");

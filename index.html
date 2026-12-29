@@ -35,12 +35,15 @@
       </nav>
 
       <section class="view" id="shoppingView" aria-labelledby="shoppingTitle">
-        <div class="section-heading">
+        <div class="section-heading shopping-heading">
           <div>
             <p class="eyebrow">En el supermercado</p>
             <h2 id="shoppingTitle">Mi lista</h2>
           </div>
-          <button class="text-button danger-text" id="clearCompleted" type="button" disabled>Quitar comprados</button>
+          <div class="shopping-actions">
+            <button class="secondary-button" id="confirmPurchase" type="button" disabled>Confirmar compra</button>
+            <button class="text-button danger-text" id="clearCompleted" type="button" disabled>Quitar comprados</button>
+          </div>
         </div>
         <section class="summary" aria-label="Resumen de la lista">
           <div><strong id="remainingCount">0</strong><span>pendientes</span></div>
@@ -127,7 +130,11 @@
         <button class="check-button" type="button" aria-label="Marcar como comprado">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
         </button>
-        <div class="item-copy"><strong class="item-name"></strong><span class="item-category"></span></div>
+        <div class="item-copy">
+          <strong class="item-name"></strong>
+          <span class="item-category"></span>
+          <span class="purchase-status" hidden>Stock actualizado</span>
+        </div>
         <div class="quantity-control" aria-label="Cantidad">
           <button class="quantity-button minus" type="button" aria-label="Quitar uno">−</button>
           <span class="quantity">1</span>

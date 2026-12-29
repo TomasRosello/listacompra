@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f3ed" />
+    <meta name="description" content="Una lista de la compra compartida para toda la casa." />
+    <title>La compra — Lista compartida</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Nuestra casa</p>
+          <h1>La compra</h1>
+        </div>
+        <div class="header-actions">
+          <span class="connection-pill" id="connectionStatus" role="status">Conectando…</span>
+          <button class="share-button" id="shareButton" type="button" disabled>Compartir</button>
+        </div>
+      </header>
+
+      <aside class="setup-notice" id="setupNotice" role="status" hidden>
+        <strong id="noticeTitle"></strong>
+        <span id="noticeText"></span>
+        <a href="README.md">Ver cómo configurar la sincronización</a>
+      </aside>
+
+      <nav class="tabs" id="tabs" aria-label="Secciones de la compra">
+        <button class="tab active" type="button" data-view="shopping">Mi lista</button>
+        <button class="tab" type="button" data-view="habituals">Habituales</button>
+        <button class="tab" type="button" data-view="occasional">Ocasionales</button>
+        <button class="tab" type="button" data-view="plan">Preparar</button>
+      </nav>
+
+      <section class="view" id="shoppingView" aria-labelledby="shoppingTitle">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">En el supermercado</p>
+            <h2 id="shoppingTitle">Mi lista</h2>
+          </div>
+          <button class="text-button danger-text" id="clearCompleted" type="button" disabled>Quitar comprados</button>
+        </div>
+        <section class="summary" aria-label="Resumen de la lista">
+          <div><strong id="remainingCount">0</strong><span>pendientes</span></div>
+          <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+          <span id="progressText">0%</span>
+        </section>
+        <nav class="filters" id="filters" aria-label="Filtrar productos">
+          <button class="filter active" type="button" data-filter="all">Todos</button>
+          <button class="filter" type="button" data-filter="pending">Pendientes</button>
+          <button class="filter" type="button" data-filter="completed">Comprados</button>
+        </nav>
+        <section class="list-section" id="shoppingList" aria-live="polite"></section>
+      </section>
+
+      <section class="view" id="habitualsView" aria-labelledby="habitualsTitle" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Lo que suele haber en casa</p>
+            <h2 id="habitualsTitle">Productos habituales</h2>
+          </div>
+        </div>
+        <p class="section-intro">Anota cuánto queda y su caducidad. Te avisaremos al preparar la compra si hay poco o está por caducar.</p>
+        <form class="product-form" id="habitualForm">
+          <label class="wide-field">Producto<input name="name" type="text" maxlength="60" placeholder="Ej. Detergente" required /></label>
+          <label>Categoría<select name="category" class="category-select"></select></label>
+          <label>Quedan<input name="quantity" type="number" min="0" max="999" value="1" required /></label>
+          <label>Avisar con<input name="lowStockAt" type="number" min="0" max="999" value="1" required /></label>
+          <label>Comprar<input name="restockQuantity" type="number" min="1" max="999" value="1" required /></label>
+          <label>Caducidad<input name="expiresAt" type="date" /></label>
+          <label>Comprado el<input name="purchasedAt" type="date" /></label>
+          <button class="primary-button wide-field" type="submit">Guardar producto habitual</button>
+        </form>
+        <div class="list-section" id="habitualList" aria-live="polite"></div>
+      </section>
+
+      <section class="view" id="occasionalView" aria-labelledby="occasionalTitle" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Para cuando haga falta</p>
+            <h2 id="occasionalTitle">Ocasionales</h2>
+          </div>
+        </div>
+        <p class="section-intro">Guarda aquí los productos que no compras siempre y añádelos a la estimación cuando los necesites.</p>
+        <form class="product-form occasional-form" id="occasionalForm">
+          <label class="wide-field">Producto<input name="name" type="text" maxlength="60" placeholder="Ej. Pilas" required /></label>
+          <label>Categoría<select name="category" class="category-select"></select></label>
+          <button class="primary-button" type="submit">Guardar</button>
+        </form>
+        <div class="list-section" id="occasionalList" aria-live="polite"></div>
+      </section>
+
+      <section class="view" id="planView" aria-labelledby="planTitle" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Antes de salir</p>
+            <h2 id="planTitle">Preparar la compra</h2>
+          </div>
+        </div>
+        <div class="alerts-panel" id="alertsPanel"></div>
+        <button class="secondary-button alerts-action" id="addAlerts" type="button">Añadir avisos a la estimación</button>
+        <form class="quick-add-form" id="estimateForm">
+          <label class="wide-field">Producto ocasional
+            <select id="occasionalPicker" required>
+              <option value="">Elige un producto guardado…</option>
+            </select>
+          </label>
+          <label class="quantity-field">Cantidad<input name="quantity" type="number" min="1" max="999" value="1" required /></label>
+          <button class="primary-button" type="submit">Añadir</button>
+        </form>
+        <form class="quick-add-form custom-add-form" id="customEstimateForm">
+          <label class="wide-field">Otro producto<input name="name" type="text" maxlength="60" placeholder="Añadir producto nuevo…" required /></label>
+          <label class="quantity-field">Cantidad<input name="quantity" type="number" min="1" max="999" value="1" required /></label>
+          <button class="secondary-button" type="submit">Añadir a la estimación</button>
+        </form>
+        <div class="section-heading estimate-heading">
+          <div><h3>Lista estimada</h3><span class="muted" id="estimateCount">0 productos</span></div>
+          <button class="primary-button" id="startShopping" type="button" disabled>Crear lista de compra</button>
+        </div>
+        <div class="list-section" id="estimateList" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <template id="itemTemplate">
+      <article class="shopping-item">
+        <button class="check-button" type="button" aria-label="Marcar como comprado">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
+        </button>
+        <div class="item-copy"><strong class="item-name"></strong><span class="item-category"></span></div>
+        <div class="quantity-control" aria-label="Cantidad">
+          <button class="quantity-button minus" type="button" aria-label="Quitar uno">−</button>
+          <span class="quantity">1</span>
+          <button class="quantity-button plus" type="button" aria-label="Añadir uno">+</button>
+        </div>
+        <button class="delete-button" type="button" aria-label="Eliminar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M9 7V4h6v3m-8 0 1 13h8l1-13" /></svg>
+        </button>
+      </article>
+    </template>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "families": {
+      "$familyId": {
+        ".read": "auth != null && $familyId.matches(/^[a-f0-9]{32}$/)",
+        ".write": "auth != null && $familyId.matches(/^[a-f0-9]{32}$/)"
+      }
+    }
+  }
+}
